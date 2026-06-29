@@ -34,18 +34,20 @@ export function UserActions({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
+  const [resetLink, setResetLink] = useState<string | null>(null);
   const has = (p: Permission) => allowed.includes(p);
 
   function run(fn: () => Promise<ActionResult>, confirmText?: string) {
     if (confirmText && !window.confirm(confirmText)) return;
     setMsg(null);
+    setResetLink(null);
     start(async () => {
       const res = await fn();
       if (res.ok) {
-        setMsg('Done.');
-        if (res.data && (res.data as { link?: string }).link) {
-          setMsg(`Reset link: ${(res.data as { link: string }).link}`);
-        }
+        const link = (res.data as { link?: string } | undefined)?.link;
+        // Sensitive: keep the reset link out of generic messages/logs.
+        if (link) setResetLink(link);
+        else setMsg('Done.');
         router.refresh();
       } else {
         setMsg(`Error: ${res.error}`);
@@ -94,7 +96,35 @@ export function UserActions({
         )}
       </div>
       {pending && <p className="mt-3 text-sm text-neutral-400">Working…</p>}
-      {msg && <p className="mt-3 break-all text-sm text-neutral-700">{msg}</p>}
+      {msg && <p className="mt-3 text-sm text-neutral-700">{msg}</p>}
+
+      {resetLink && (
+        <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3">
+          <p className="mb-2 text-xs font-medium text-amber-700">
+            Password reset link — share only over a secure channel. Do not paste in chat/logs.
+          </p>
+          <div className="flex gap-2">
+            <input
+              readOnly
+              value={resetLink}
+              onFocusCapture={(e) => e.currentTarget.select()}
+              className="w-full rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-xs"
+            />
+            <button
+              onClick={() => navigator.clipboard?.writeText(resetLink)}
+              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              Copy
+            </button>
+            <button
+              onClick={() => setResetLink(null)}
+              className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
